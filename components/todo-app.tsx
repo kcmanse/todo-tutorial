@@ -42,15 +42,19 @@ export function TodoApp() {
         : todo.completed
   )
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    // 한글 조합 중 Enter는 무시 (중복 추가 방지)
-    if (e.key !== "Enter" || e.nativeEvent.isComposing) return
+  const submitDraft = () => {
     const text = draft.trim()
     if (!text) return
     addTodo(text)
     setDraft("")
     // 새 항목이 필터에 가려지지 않도록 전체 보기로 돌아간다
     setFilter("all")
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // 한글 조합 중 Enter는 무시 (중복 추가 방지)
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return
+    submitDraft()
   }
 
   const canSave = useSyncExternalStore(
@@ -66,75 +70,80 @@ export function TodoApp() {
   const progress =
     totalCount === 0 ? 0 : Math.round((completedCount / totalCount) * 100)
 
+  const counts: Record<Filter, number> = {
+    all: totalCount,
+    active: activeCount,
+    completed: completedCount,
+  }
+
   return (
-    <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
-        {totalCount > 0 && (
-          <div className="flex flex-col gap-2">
-            <div className="flex items-baseline justify-between text-sm">
-              <span className="font-medium">
-                {activeCount === 0
-                  ? "모두 끝냈어요!"
-                  : `${activeCount}개 남았어요`}
-              </span>
-              <span className="text-muted-foreground tabular-nums">
-                {completedCount}/{totalCount} 완료
-              </span>
-            </div>
-            <div
-              role="progressbar"
-              aria-label="완료한 비율"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress}
-              className="h-2 overflow-hidden rounded-full bg-muted"
-            >
-              <div
-                className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
-        )}
-        <div className="relative">
-          <PlusIcon
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          />
+    <div className="flex flex-col gap-5">
+      <ProgressSummary
+        total={totalCount}
+        completed={completedCount}
+        active={activeCount}
+        progress={progress}
+      />
+      <section className="flex flex-col gap-3">
+        <div className="flex gap-2 rounded-2xl border bg-card p-1.5 shadow-sm transition-shadow focus-within:border-primary/40 focus-within:shadow-md focus-within:ring-4 focus-within:ring-primary/10">
           <Input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="할 일을 입력하고 Enter"
+            placeholder="무엇을 해야 하나요?"
             aria-label="새 할 일"
             autoFocus
-            className="h-11 pl-9"
+            className="h-10 flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
           />
+          <Button
+            onClick={submitDraft}
+            disabled={!draft.trim()}
+            className="h-10 rounded-xl px-4"
+          >
+            <PlusIcon data-icon="inline-start" />
+            추가
+          </Button>
         </div>
         <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
-          <TabsList aria-label="필터" className="w-full">
+          <TabsList aria-label="필터" className="h-10! w-full">
             {FILTERS.map(({ value, label }) => (
-              <TabsTrigger key={value} value={value}>
+              <TabsTrigger key={value} value={value} className="group/trigger">
                 {label}
+                {/* 개수는 눈으로만 보여 주고, 탭 이름은 그대로 읽히게 한다 */}
+                <span
+                  aria-hidden
+                  className="min-w-5 rounded-full bg-muted-foreground/10 px-1.5 text-xs leading-5 text-muted-foreground tabular-nums group-data-[state=active]/trigger:bg-primary group-data-[state=active]/trigger:text-primary-foreground"
+                >
+                  {counts[value]}
+                </span>
               </TabsTrigger>
             ))}
           </TabsList>
         </Tabs>
         {visibleTodos.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-10 text-center text-muted-foreground">
-            {todos.length === 0 ? (
-              <ClipboardListIcon aria-hidden className="size-10 opacity-40" />
-            ) : (
-              <ListFilterIcon aria-hidden className="size-10 opacity-40" />
-            )}
-            <p className="text-sm">
-              {todos.length === 0
-                ? "할 일이 없습니다"
-                : "해당하는 할 일이 없습니다"}
-            </p>
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed py-12 text-center">
+            <div className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+              {todos.length === 0 ? (
+                <ClipboardListIcon aria-hidden className="size-7" />
+              ) : (
+                <ListFilterIcon aria-hidden className="size-7" />
+              )}
+            </div>
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-medium">
+                {todos.length === 0
+                  ? "할 일이 없습니다"
+                  : "해당하는 할 일이 없습니다"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {todos.length === 0
+                  ? "위 입력창에 첫 할 일을 적어 보세요"
+                  : "다른 탭을 눌러 확인해 보세요"}
+              </p>
+            </div>
           </div>
         ) : (
-          <ul className="-mx-2 flex flex-col divide-y divide-border/60">
+          <ul className="flex flex-col gap-2">
             {visibleTodos.map((todo) => (
               <TodoItem
                 key={todo.id}
@@ -165,6 +174,85 @@ export function TodoApp() {
         )}
       </footer>
     </div>
+  )
+}
+
+const RING_RADIUS = 26
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS
+
+function ProgressSummary({
+  total,
+  completed,
+  active,
+  progress,
+}: {
+  total: number
+  completed: number
+  active: number
+  progress: number
+}) {
+  const title =
+    total === 0
+      ? "새로운 하루를 시작해요"
+      : active === 0
+        ? "모두 끝냈어요!"
+        : `${active}개 남았어요`
+  const subtitle =
+    total === 0
+      ? "할 일을 추가하면 진행률을 보여 드려요"
+      : `${completed}/${total} 완료`
+
+  return (
+    <section className="relative flex items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-primary/75 p-5 text-primary-foreground shadow-lg shadow-primary/20">
+      {/* 배경 장식 */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-10 -right-10 size-36 rounded-full bg-primary-foreground/10"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-4 -bottom-14 size-28 rounded-full bg-primary-foreground/10"
+      />
+      <div
+        role="progressbar"
+        aria-label="완료한 비율"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={progress}
+        className="relative size-16 shrink-0"
+      >
+        <svg viewBox="0 0 64 64" className="size-full -rotate-90">
+          <circle
+            cx="32"
+            cy="32"
+            r={RING_RADIUS}
+            fill="none"
+            strokeWidth="6"
+            className="stroke-primary-foreground/25"
+          />
+          <circle
+            cx="32"
+            cy="32"
+            r={RING_RADIUS}
+            fill="none"
+            strokeWidth="6"
+            strokeLinecap="round"
+            strokeDasharray={RING_LENGTH}
+            strokeDashoffset={RING_LENGTH * (1 - progress / 100)}
+            className="stroke-primary-foreground transition-[stroke-dashoffset] duration-500 ease-out"
+          />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold tabular-nums">
+          {progress}%
+        </span>
+      </div>
+      <div className="relative flex flex-col gap-0.5">
+        <p className="text-lg font-semibold">{title}</p>
+        <p className="text-sm text-primary-foreground/80 tabular-nums">
+          {subtitle}
+        </p>
+      </div>
+    </section>
   )
 }
 
@@ -210,7 +298,12 @@ function TodoItem({
   }
 
   return (
-    <li className="group flex min-h-12 items-center gap-3 rounded-lg px-2 transition-colors hover:bg-muted/50">
+    <li
+      className={cn(
+        "group flex min-h-14 animate-in items-center gap-3 rounded-xl border bg-card px-4 shadow-xs transition-all fade-in-0 slide-in-from-top-1 hover:border-primary/30 hover:shadow-sm",
+        todo.completed && "bg-muted/40 shadow-none"
+      )}
+    >
       <Checkbox
         checked={todo.completed}
         onCheckedChange={onToggle}
